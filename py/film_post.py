@@ -48,7 +48,11 @@ class Film:
 
         ret_images = []
         seed = int(time.time())
-        for i in image:
+        depth_maps = []
+        if depth_map is not None:
+            for d in depth_map:
+                depth_maps.append(tensor2pil(torch.unsqueeze(d, 0)).convert('L').convert('RGB'))
+        for index, i in enumerate(image):
             i = torch.unsqueeze(i, 0)
             _canvas = tensor2pil(i).convert('RGB')
 
@@ -57,11 +61,11 @@ class Film:
                 _canvas = color_image.enhance(factor= saturation)
 
             if blur_strength:
-                if depth_map is not None:
-                    depth_map = tensor2pil(depth_map).convert('L').convert('RGB')
-                    if depth_map.size != _canvas.size:
-                        depth_map.resize((_canvas.size), Image.BILINEAR)
-                    _canvas = depthblur_image(_canvas, depth_map, blur_strength, focal_depth, blur_focus_spread)
+                if len(depth_maps) > 0:
+                    _depth_map = depth_maps[index] if index < len(depth_maps) else depth_maps[-1]
+                    if _depth_map.size != _canvas.size:
+                        _depth_map = _depth_map.resize((_canvas.size), Image.BILINEAR)
+                    _canvas = depthblur_image(_canvas, _depth_map, blur_strength, focal_depth, blur_focus_spread)
                 else:
                     _canvas = radialblur_image(_canvas, blur_strength, center_x, center_y, blur_focus_spread * 2)
 
