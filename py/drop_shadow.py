@@ -83,6 +83,7 @@ class DropShadow:
                 _mask = Image.new('L', _layer.size, 'white')
                 log(f"Warning: {self.NODE_NAME} mask mismatch, dropped!", message_type='warning')
 
+            __mask = _mask
             if distance_x != 0 or distance_y != 0:
                 __mask = shift_image(_mask, distance_x, distance_y)  # 位移
             shadow_mask = expand_mask(image2mask(__mask), grow, blur)  #扩张，模糊
