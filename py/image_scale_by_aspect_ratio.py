@@ -1,7 +1,7 @@
 import torch
 from PIL import Image
 import math
-from .imagefunc import log, tensor2pil, pil2tensor, image2mask, num_round_up_to_multiple, fit_resize_image
+from .imagefunc import log, tensor2pil, pil2tensor, image2mask, num_round_up_to_multiple, fit_resize_image, is_valid_mask
 
 
 
@@ -62,14 +62,18 @@ class ImageScaleByAspectRatio:
                 mask = torch.unsqueeze(mask, 0)
             for m in mask:
                 m = torch.unsqueeze(m, 0)
-                orig_masks.append(m)
-            _width, _height = tensor2pil(orig_masks[0]).size
-            if (orig_width > 0 and orig_width != _width) or (orig_height > 0 and orig_height != _height):
-                log(f"Error: {self.NODE_NAME} skipped, because the mask is does'nt match image.", message_type='error')
-                return (None, None, None, 0, 0,)
-            elif orig_width + orig_height == 0:
-                orig_width = _width
-                orig_height = _height
+                if not is_valid_mask(m) and m.shape==torch.Size([1,64,64]):
+                    log(f"Warning: {self.NODE_NAME} input mask is empty, ignore it.", message_type='warning')
+                else:
+                    orig_masks.append(m)
+            if len(orig_masks) > 0:
+                _width, _height = tensor2pil(orig_masks[0]).size
+                if (orig_width > 0 and orig_width != _width) or (orig_height > 0 and orig_height != _height):
+                    log(f"Error: {self.NODE_NAME} skipped, because the mask is does'nt match image.", message_type='error')
+                    return (None, None, None, 0, 0,)
+                elif orig_width + orig_height == 0:
+                    orig_width = _width
+                    orig_height = _height
 
         if orig_width + orig_height == 0:
             log(f"Error: {self.NODE_NAME} skipped, because the image or mask at least one must be input.", message_type='error')
