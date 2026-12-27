@@ -1616,7 +1616,7 @@ BooleanOperator的升级版，增加了节点内数值输入，增加了大于�
 ![image](image/image_tagger_save_node.jpg)      
 * iamge: 输入的图片。
 * tag_text: 文本标签。
-* custom_path<sup>*</sup>: 用户自定义目录，请按正确的格式输入目录名。如果为空则保存在ComfyUI默认的output目录。
+* custom_path<sup>*</sup>: 保存目录，相对于ComfyUI的output目录（如```tags/2026```）。如果为空则保存在ComfyUI默认的output目录。绝对路径与```..```上级跳转默认被拒绝，见下方说明。
 * filename_prefix<sup>*</sup>:文件名前缀。。
 * timestamp: 为文件名加上时间戳，可选择日期、时间到秒和时间到毫秒。
 * format:图片保存格式。目前提供png和jpg两种。
@@ -1625,12 +1625,19 @@ BooleanOperator的升级版，增加了节点内数值输入，增加了大于�
 
 <sup>*</sup>输入```%date```表示当前日期(YY-mm-dd)，```%time```表示当前时间(HH-MM-SS)。可以输入```/```表示子目录。例如```%date/name_%time``` 将输出图片到```YY-mm-dd```文件夹下，以```name_HH-MM-SS```为文件名前缀。
 
+**custom_path 目录限制：** ```custom_path``` 现在相对于ComfyUI的output目录解析。相对路径（如```tags/2026```）会在output目录下创建子目录；绝对路径和```..```上级跳转会抛出```ValueError```——不可信的workflow JSON因此无法在output目录之外创建目录或写入文件。
+
+**旧workflow使用绝对路径的自救方法（两种）：**
+
+1. 把```custom_path```改写为相对子目录：```tags```将保存到```<output>/tags```。
+2. 或启动ComfyUI前设置环境变量```LAYERSTYLE_ALLOW_ABSOLUTE_CUSTOM_PATH=1```（也接受```true```/```yes```），恢复旧的不受限行为。被拒绝时节点的报错信息会打印这个提示。
+
 ### <a id="table1">ImageTaggerSaveV2</a>  
 [ImageTaggerSave](#ImageTaggerSave) 节点的升级版，可配合[LoadImagesFromPath](#LoadImagesFromPath) 节点保存文件夹中对应图片的文本标签文件，并保持原文件名。
 
 在原节点上增加了以下选项:
 ![image](image/image_tagger_save_v2_node.jpg)      
-* custom_filename: 用户自定义文件名。如果此处有输入则作为保存文件名，否则使用filename_prefix作为文件名前缀。
+* custom_filename: 用户自定义文件名。如果此处有输入则作为保存文件名，否则使用filename_prefix作为文件名前缀。只取文件名部分（basename），其中的路径成分会被忽略。
 * remove_custom_filename_ext: 是否移除原文件名中的扩展名。
 
 ### <a id="table1">LoadImagesFromPath</a>  

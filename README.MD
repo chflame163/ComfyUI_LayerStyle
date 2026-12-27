@@ -1805,7 +1805,7 @@ Node Options:
 
 * iamge: The input image.
 * tag_text: Text label of image.
-* custom_path<sup>*</sup>: User-defined directory, enter the directory name in the correct format. If empty, it is saved in the default output directory of ComfyUI.
+* custom_path<sup>*</sup>: Directory for the saved files, relative to the ComfyUI output directory (e.g. ```tags/2026```). If empty, the default output directory of ComfyUI is used. Absolute paths and ```..``` traversal are rejected by default — see the note below.
 * filename_prefix<sup>*</sup>: The prefix of file name.
 * timestamp: Timestamp the file name, opting for date, time to seconds, and time to milliseconds.
 * format: The format of image save. Currently available in ```png``` and ```jpg```. Note that only png format is supported for RGBA mode pictures.
@@ -1814,12 +1814,19 @@ Node Options:
 
 <sup>*</sup> Enter```%date``` for the current date (YY-mm-dd) and ```%time``` for the current time (HH-MM-SS). You can enter ```/``` for subdirectories. For example, ```%date/name_%tiem``` will output the image to the ```YY-mm-dd``` folder, with ```name_HH-MM-SS``` as the file name prefix.
 
+**custom_path confinement:** ```custom_path``` is now resolved relative to the ComfyUI output directory. Relative values (e.g. ```tags/2026```) create subfolders inside the output directory, while absolute paths and ```..``` traversal raise a ```ValueError``` — so an imported untrusted workflow JSON can no longer create directories or write files outside the output directory.
+
+**Old workflows that used absolute paths — two ways to recover:**
+
+1. Rewrite ```custom_path``` as a relative subfolder: ```tags``` is saved to ```<output>/tags```.
+2. Or opt the host back into the old unrestricted behaviour by starting ComfyUI with the environment variable ```LAYERSTYLE_ALLOW_ABSOLUTE_CUSTOM_PATH=1``` (```true```/```yes``` also accepted). The node prints this hint in its rejection message.
+
 ### <a id="table1">ImageTaggerSaveV2</a>
 The upgraded version of [ImageTaggerSave](#ImageTaggerSave) node can be used in conjunction with [LoadImagesFromPath](#LoadImagesFromPath) node to save the text label files of corresponding images in the folder, while maintaining the original file name.
 
 The following options have been added to the original node:
 ![image](image/image_tagger_save_v2_node.jpg)      
-* custom_filename: User defined file name. If there is input here, use it as the save file name; otherwise, use filename_prefix as the file name prefix.
+* custom_filename: User defined file name. If there is input here, use it as the save file name; otherwise, use filename_prefix as the file name prefix. Only the file name (basename) is used — path components inside ```custom_filename``` are ignored.
 * remove_custom_filename_ext: Whether to remove the extension from the original file name.
 
 ### <a id="table1">LoadImagesFromPath</a>  

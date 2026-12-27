@@ -10,6 +10,45 @@ import folder_paths
 from .imagefunc import log, generate_random_name, remove_empty_lines
 
 
+# Host-level opt-in (environment variable, not a workflow parameter): when set
+# to 1/true/yes, custom_path regains the pre-hardening behaviour of accepting
+# any absolute path or ".." traversal. Workflow JSON cannot set environment
+# variables, so this is a trust decision made by whoever runs ComfyUI.
+ALLOW_ABSOLUTE_CUSTOM_PATH_ENV = "LAYERSTYLE_ALLOW_ABSOLUTE_CUSTOM_PATH"
+
+
+def _resolve_save_folder(custom_path: str, output_dir: str, node_name: str = "ImageTaggerSave") -> str:
+    """Resolve custom_path to a folder that is safe to write into.
+
+    By default the result must stay inside ComfyUI's output directory:
+    relative paths are treated as subfolders of it, while absolute paths and
+    ".." traversal are rejected with a ValueError so an untrusted workflow
+    JSON cannot create directories or write files anywhere on disk (CWE-22).
+
+    Set the LAYERSTYLE_ALLOW_ABSOLUTE_CUSTOM_PATH=1 environment variable in
+    the ComfyUI process to restore the unrestricted behaviour for trusted
+    local workflows.
+    """
+    if not custom_path:
+        return output_dir
+
+    if os.environ.get(ALLOW_ABSOLUTE_CUSTOM_PATH_ENV, "").strip().lower() in ("1", "true", "yes"):
+        return os.path.normpath(custom_path)
+
+    base = Path(output_dir).resolve()
+    target = Path(custom_path)
+    if not target.is_absolute():
+        target = base / target
+    target = target.resolve()
+    if target != base and not target.is_relative_to(base):
+        raise ValueError(
+            f"{node_name}: custom_path {custom_path!r} escapes the ComfyUI output directory "
+            f"({base}). Use a path relative to the output directory (e.g. \"tags/2026\"), "
+            f"or start ComfyUI with {ALLOW_ABSOLUTE_CUSTOM_PATH_ENV}=1 to allow absolute "
+            f"paths and \"..\" traversal."
+        )
+    return str(target)
+
 
 class LSImageTaggerSave:
     def __init__(self):
@@ -66,17 +105,17 @@ class LSImageTaggerSave:
 
         preview_filename = ""
         if custom_path != "":
-            if not os.path.exists(custom_path):
+            full_output_folder = _resolve_save_folder(custom_path, self.output_dir, self.NODE_NAME)
+            if not os.path.exists(full_output_folder):
                 try:
-                    os.makedirs(custom_path)
+                    os.makedirs(full_output_folder)
                 except Exception as e:
                     log(f"Error: {self.NODE_NAME} skipped, because unable to create temporary folder.",
                         message_type='warning')
                     raise FileNotFoundError(f"cannot create custom_path {custom_path}, {e}")
         else:
             custom_path = folder_paths.get_output_directory()
-
-        full_output_folder = os.path.normpath(custom_path)
+            full_output_folder = custom_path
         # save preview image to temp_dir
         if os.path.isdir(temp_dir):
             shutil.rmtree(temp_dir)
@@ -182,7 +221,9 @@ class LSImageTaggerSave_V2:
             if remove_custom_filename_ext:
                 file = Path(custom_filename).stem
             else:
-                file = custom_filename
+                # Keep only the basename: an untrusted workflow could otherwise
+                # supply an absolute path or ".." traversal in custom_filename.
+                file = Path(custom_filename).name
 
             if timestamp == "millisecond":
                 file = f'{file}_{now.strftime("%Y-%m-%d_%H-%M-%S-%f")[:-3]}'
@@ -206,17 +247,17 @@ class LSImageTaggerSave_V2:
 
         preview_filename = ""
         if custom_path != "":
-            if not os.path.exists(custom_path):
+            full_output_folder = _resolve_save_folder(custom_path, self.output_dir, self.NODE_NAME)
+            if not os.path.exists(full_output_folder):
                 try:
-                    os.makedirs(custom_path)
+                    os.makedirs(full_output_folder)
                 except Exception as e:
                     log(f"Error: {self.NODE_NAME} skipped, because unable to create temporary folder.",
                         message_type='warning')
                     raise FileNotFoundError(f"cannot create custom_path {custom_path}, {e}")
         else:
             custom_path = folder_paths.get_output_directory()
-
-        full_output_folder = os.path.normpath(custom_path)
+            full_output_folder = custom_path
         # save preview image to temp_dir
         if os.path.isdir(temp_dir):
             shutil.rmtree(temp_dir)
